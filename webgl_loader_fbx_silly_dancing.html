@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>three.js - FBX Silly Dancing estilo natural 🌿</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+  <style>
+    body { 
+      margin: 0; 
+      overflow: hidden; 
+      background-color: #aee0b2; /* verde muy claro de fondo */
+    }
+    #info {
+      position: absolute;
+      top: 10px;
+      width: 100%;
+      text-align: center;
+      color: #2d382f; /* verde oscuro */
+      font-family: sans-serif;
+      font-weight: bold;
+      z-index: 1;
+    }
+    #playButton {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      padding: 10px 15px;
+      background-color: #4f7942; /* verde bosque */
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      z-index: 2;
+    }
+    #playButton:hover {
+      background-color: #3d5e32; /* tono más oscuro */
+    }
+  </style>
+</head>
+
+<body>
+  <div id="info">
+    🌿 Escena Natural - Modelo FBX con entorno verde y cálido
+  </div>
+
+  <button id="playButton">▶️ Reproducir música</button>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./build/three.module.js",
+        "three/examples/jsm/": "./examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+    import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+    import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+    import { Audio, AudioListener, AudioLoader } from 'three';
+
+    let camera, scene, renderer, mixer, clock, sound;
+
+    init();
+    animate();
+
+    function init() {
+      // 🎥 CÁMARA
+      camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 2000);
+      camera.position.set(100, 200, 300);
+
+      // 🌿 ESCENA
+      scene = new THREE.Scene();
+      clock = new THREE.Clock();
+
+      // 💡 LUCES
+      const hemiLight = new THREE.HemisphereLight(0xddeeff, 0x88aa66, 2.5);
+      hemiLight.position.set(0, 200, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
+      dirLight.position.set(100, 200, 100);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.set(1024, 1024);
+      scene.add(dirLight);
+
+      // 🌤️ FONDO TIPO CIELO (en lugar de HDR)
+      scene.background = new THREE.Color(0xb3e5fc); // azul cielo suave
+
+      // 🎵 AUDIO
+      const listener = new THREE.AudioListener();
+      camera.add(listener);
+      sound = new THREE.Audio(listener);
+      const audioLoader = new THREE.AudioLoader();
+      audioLoader.load('./examples/models/rgbe/music.mp3', (buffer) => {
+        sound.setBuffer(buffer);
+        sound.setLoop(true);
+        sound.setVolume(0.7);
+      });
+
+      document.getElementById('playButton').addEventListener('click', () => {
+        if (!sound.isPlaying) sound.play();
+      });
+
+      // 🌱 TEXTURA DE RELIEVE NATURAL (opcional)
+      const textureLoader = new THREE.TextureLoader();
+      const bumpTexture = textureLoader.load('./examples/models/rgbe/noise_bump.jpg');
+      bumpTexture.wrapS = THREE.RepeatWrapping;
+      bumpTexture.wrapT = THREE.RepeatWrapping;
+      bumpTexture.repeat.set(4, 4);
+
+      // 🌾 SUELO VERDE CON TONOS TERROSOS
+      const planeGeometry = new THREE.PlaneGeometry(2000, 2000);
+      const planeMaterial = new THREE.MeshStandardMaterial({
+        color: 0x6c8c4a,         // Verde hierba
+        roughness: 0.8,
+        metalness: 0.1,
+        bumpMap: bumpTexture,
+        bumpScale: 0.2
+      });
+      const ground = new THREE.Mesh(planeGeometry, planeMaterial);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = 0;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // 🕺 MODELO FBX CON TONO NATURAL
+      const loader = new FBXLoader();
+      loader.load('./examples/models/fbx/Silly Dancing.fbx', (object) => {
+        mixer = new THREE.AnimationMixer(object);
+        const action = mixer.clipAction(object.animations[0]);
+        action.play();
+
+        object.traverse((child) => {
+          if (child.isMesh) {
+            child.material = new THREE.MeshStandardMaterial({
+              color: 0x8b5a2b,       // Marrón cálido
+              metalness: 0.3,
+              roughness: 0.6,
+              envMapIntensity: 0.5,
+              bumpMap: bumpTexture,
+              bumpScale: 0.25
+            });
+            child.castShadow = true;
+            child.receiveShadow = true;
+          }
+        });
+
+        object.scale.set(1.2, 1.2, 1.2);
+        object.position.set(0, 0, 0);
+        scene.add(object);
+      });
+
+      // 🧩 RENDERIZADOR
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      document.body.appendChild(renderer.domElement);
+
+      // 🕹️ CONTROLES
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 100, 0);
+      controls.update();
+
+      // 🔁 EVENTO DE REDIMENSIONAR
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      if (mixer) mixer.update(delta);
+      renderer.render(scene, camera);
+    }
+  </script>
+</body>
+</html>
